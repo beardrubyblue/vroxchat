@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: vrox-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  synapse:
+    image: matrixdotorg/synapse:latest
+    container_name: vrox-synapse
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # generate mode (если /data пустая — сгенерит конфиги)
+      SYNAPSE_SERVER_NAME: ${SYNAPSE_SERVER_NAME}
+      SYNAPSE_REPORT_STATS: ${SYNAPSE_REPORT_STATS}
+    volumes:
+      - ./matrix/synapse/data:/data
+    ports:
+      - "${SYNAPSE_HTTP_PORT}:8008"
+
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: vrox-livekit
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+
+volumes:
+  pgdata:
